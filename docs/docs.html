@@ -897,6 +897,88 @@
             </li>
         </ul>
         <hr>
+        <h2 id="ioレジスタ">I/Oレジスタ </h2>
+        <p>8ビットのI/Oポートが2つあります。ポートAのピンがPA0〜PA7、ポートBのピンがPB0〜PB7で、画面のI/O表のIN/OUTチェックボックスに対応します。レジスタはメモリ空間に割り当てられている（メモリマップドI/O）ので、通常の命令でそのまま読み書きできます。</p>
+        <table>
+            <thead>
+                <tr>
+                    <th>アドレス</th>
+                    <th>名前</th>
+                    <th>役割</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>0x01</td>
+                    <td>DDRA</td>
+                    <td>ポートAの入出力方向</td>
+                </tr>
+                <tr>
+                    <td>0x02</td>
+                    <td>DDRB</td>
+                    <td>ポートBの入出力方向</td>
+                </tr>
+                <tr>
+                    <td>0x03</td>
+                    <td>PORTA</td>
+                    <td>ポートAの出力値</td>
+                </tr>
+                <tr>
+                    <td>0x04</td>
+                    <td>PORTB</td>
+                    <td>ポートBの出力値</td>
+                </tr>
+                <tr>
+                    <td>0x05</td>
+                    <td>PINA</td>
+                    <td>ポートAの入力値</td>
+                </tr>
+                <tr>
+                    <td>0x06</td>
+                    <td>PINB</td>
+                    <td>ポートBの入力値</td>
+                </tr>
+            </tbody>
+        </table>
+        <p>ビットとピンの対応は、ビット0がPA0/PB0、ビット1がPA1/PB1、……、ビット7がPA7/PB7です。0x00と0x07以降は通常のRAMです。</p>
+        <h3 id="ddr-入出力方向">DDR (入出力方向) </h3>
+        <p>ビットが1のピンは出力、0のピンは入力です。初期値（MCLR後）は0で、全ピン入力です。例: <code>mov 0x01 #255</code> でPA0〜PA7が全て出力、<code>mov 0x02 #127</code> でPB0〜PB6が出力・PB7が入力になります。</p>
+        <h3 id="port-出力">PORT (出力) </h3>
+        <p>書き込んだ値がOUTチェックボックスにそのまま表示されます。DDRで出力に設定されていないピンのビットも表示されます（DDRによるマスクはされません）。例: <code>mov 0x03 #5</code> でPA0とPA2のOUTが点灯します。</p>
+        <h3 id="pin-入力">PIN (入力) </h3>
+        <p>INチェックボックスの状態が読み取れます。ただし入力に設定されたピン（DDRのビットが0）だけが反映され、出力に設定されたピンは常時0として読めます。式で書くと <code>PINA = (~DDRA) &amp; IN_A</code>、<code>PINB = (~DDRB) &amp; IN_B</code> です。PINは同期のたびに上書きされるので、プログラムから書き込んでも次の同期で消えます。プルアップの設定はなく、INがオフの入力ピンは0です。</p>
+        <h3 id="同期のタイミング">同期のタイミング </h3>
+        <p>INの読み取り（PINへの反映）とOUTへの表示は、命令の実行に合わせて同期されます。</p>
+        <ul>
+            <li>STEP / RUN: 1命令ごとに、実行前にIN→PIN、実行後にPORT→OUT（とPINの再同期）が行われます。実行中にINチェックボックスを切り替えると、次の命令から反映されます。</li>
+            <li>RUN*: 開始前と終了後にだけ同期されます。実行中はPINの値が開始時点のまま固定され、PORTの変化も終了までOUTに表示されません。入力待ちのループはRUN*では入力の変化を受け取れないので、RUNで実行してください。</li>
+            <li>停止中にINチェックボックスを切り替えても、その場ではPINに反映されません。次のSTEP / RUN / RUN*で反映されます。</li>
+        </ul>
+        <p>レジスタはRAMの一部なので、メモリ表からの編集、SAVE/LOAD（.hfファイル）への保存、MCLRによるクリアも通常のメモリと同じです。</p>
+        <h3 id="例-ポートaをカウンタ出力しpb7の入力で止める">例: ポートAをカウンタ出力し、PB7の入力で止める </h3>
+        <pre><code>mov 0x01 #255
+mov 0x02 #127
+mov 0x03 #0
+LOOP:
+inc 0x03
+mov 0x10 #128
+and 0x10 0x06
+jz LOOP
+</code></pre>
+        <p>PA0〜PA7を出力、PB7を入力に設定し、PORTAをカウントアップしながらPINBのビット7を監視します。PB7のINをオンにするとループを抜けます（RUNで実行すること）。</p>
+        <h3 id="c言語から使う場合">C言語から使う場合 </h3>
+        <p>DDRA、DDRB、PORTA、PORTB、PINA、PINBが定義済みで、そのまま変数のように読み書きできます。</p>
+        <pre><code>int main() {
+    DDRA = 255;
+    DDRB = 127;
+    PORTA = 0;
+    while (PINB &lt; 128) {
+        PORTA = PORTA + 1;
+    }
+    return 0;
+}
+</code></pre>
+        <hr>
         <h2 id="命令セット">命令セット </h2>
         <p>オペランド（引数）の記法：</p>
         <ul>
@@ -1112,10 +1194,10 @@
         <h3 id="その他">その他 </h3>
         <ul>
             <li>
-                <p><strong><code>#string "text", addr</code></strong></p>
+                <p><strong><code>#string "text" addr</code></strong></p>
                 <ul>
                     <li><strong>説明</strong>:
-                        指定した文字列<code>"text"</code>を、<code>addr</code>から始まるメモリ領域に書き込みます。文字列の末尾には自動的にヌル文字(0)が追加されます。これはアセンブラに対する指示であり、実行サイクルは消費しません。
+                        movの省略形です。引用符を除いた文字列textの各文字を、<code>addr</code>から始まるメモリ領域に順に書き込み、末尾にヌル文字(0)を追加します。例えば <code>#string "AB" 0x20</code> は <code>mov 0x20 "A"</code>、<code>mov 0x21 "B"</code>、<code>mov 0x22 #0</code> と同じです。通常の命令として実行され、総実行数(RC)も1つ増えます。フラグは変化しません。
                     </li>
                 </ul>
             </li>

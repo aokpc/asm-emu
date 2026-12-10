@@ -1,6 +1,10 @@
 /**
- * C言語からアセンブリライクな言語へのコンパイラ
- * 対象アセンブリ: docs.mdで定義された256byteメモリのCPU
+ * c.js — C言語からアセンブリライクな言語へのコンパイラ
+ * 対象アセンブリ: docs.mdで定義された256byteメモリのCPU (runner.js)
+ *
+ * DOM / storage には触らない。c.html が読み込んで入出力を担当する。
+ * ブラウザでは window.CCompiler、Node では module.exports として使える。
+ * Node で直接実行したときだけ末尾の testCompiler() が走る。
  */
 
 
@@ -461,7 +465,8 @@ class CCompiler {
                 const addressValue = this.parseFactor();
                 
                 if (typeof addressValue === 'number') {
-                    targetAddr = `*0x${addressValue.toString(16)}`;
+                    // *(int *)0x02 はアドレス0x02そのもの。asmの *0x02 (間接参照) ではない
+                    targetAddr = `0x${addressValue.toString(16)}`;
                 } else {
                     targetAddr = `*${addressValue}`;
                 }
@@ -547,10 +552,10 @@ class CCompiler {
                     this.output.push(`xor 0x${tempAddr.toString(16)} ${typeof value === 'number' ? '#' + value : value}`);
                     break;
                 case 'LSHIFT_ASSIGN':
-                    this.output.push(`shl 0x${tempAddr.toString(16)} ${typeof value === 'number' ? '#' + value : value}`);
+                    this.emitShift(tempAddr, 'LSHIFT', value);
                     break;
                 case 'RSHIFT_ASSIGN':
-                    this.output.push(`shr 0x${tempAddr.toString(16)} ${typeof value === 'number' ? '#' + value : value}`);
+                    this.emitShift(tempAddr, 'RSHIFT', value);
                     break;
             }
             
@@ -710,6 +715,39 @@ class CCompiler {
         return left;
     }
 
+    /**
+     * シフトを lsl/lsr (1bitシフト) の繰り返しとして出力する。
+     * CPUに shl/shr はないので出力しない。
+     * 定数シフトは回数分だけ展開し、変数シフトはカウンタのループにする。
+     * @param {number} addr シフト対象のアドレス
+     * @param {'LSHIFT'|'RSHIFT'} op
+     * @param {number|string} amount シフト量 (数値=即値, 文字列=オペランド)
+     */
+    emitShift(addr, op, amount) {
+        const insn = op === 'LSHIFT' ? 'lsl' : 'lsr';
+        const target = `0x${addr.toString(16)}`;
+        if (typeof amount === 'number') {
+            // 8bit値なので8回で必ず0になる。それ以上は展開しない
+            const n = Math.min(amount, 8);
+            for (let i = 0; i < n; i++) {
+                this.output.push(`${insn} ${target}`);
+            }
+            return;
+        }
+        const counterAddr = this.nextVarAddr++;
+        const counter = `0x${counterAddr.toString(16)}`;
+        const loopLabel = `shift_${this.labelCounter++}`;
+        const endLabel = `endshift_${this.labelCounter++}`;
+        this.output.push(`mov ${counter} ${amount}`);
+        this.output.push(`${loopLabel}:`);
+        this.output.push(`cmp ${counter} #0`);
+        this.output.push(`jz ${endLabel}`);
+        this.output.push(`${insn} ${target}`);
+        this.output.push(`dec ${counter}`);
+        this.output.push(`jmp ${loopLabel}`);
+        this.output.push(`${endLabel}:`);
+    }
+
     // シフト演算 ( << >> )
     parseShift() {
         let left = this.parseAddSub();
@@ -721,11 +759,7 @@ class CCompiler {
             const tempAddr = this.nextVarAddr++;
             this.output.push(`mov 0x${tempAddr.toString(16)} ${typeof left === 'number' ? '#' + left : left}`);
 
-            if (op === 'LSHIFT') {
-                this.output.push(`shl 0x${tempAddr.toString(16)} ${typeof right === 'number' ? '#' + right : right}`);
-            } else {
-                this.output.push(`shr 0x${tempAddr.toString(16)} ${typeof right === 'number' ? '#' + right : right}`);
-            }
+            this.emitShift(tempAddr, op, right);
 
             left = `0x${tempAddr.toString(16)}`;
         }
@@ -833,7 +867,8 @@ class CCompiler {
                 // 指定されたアドレスの値を取得
                 const tempAddr = this.nextVarAddr++;
                 if (typeof addressValue === 'number') {
-                    this.output.push(`mov 0x${tempAddr.toString(16)} *0x${addressValue.toString(16)}`);
+                    // *(int *)0x02 はアドレス0x02そのもの。asmの *0x02 (間接参照) ではない
+                    this.output.push(`mov 0x${tempAddr.toString(16)} 0x${addressValue.toString(16)}`);
                 } else {
                     this.output.push(`mov 0x${tempAddr.toString(16)} *${addressValue}`);
                 }
@@ -1059,8 +1094,6 @@ class CCompiler {
     compile(cCode) {
         try {
             const tokens = this.tokenize(cCode);
-            console.log('Tokens:', tokens);
-
             const assembly = this.parse(tokens);
             return assembly;
         } catch (error) {
@@ -1355,4 +1388,12 @@ int main() {
         console.error(e.message);
     }
 }
-testCompiler();
+if (typeof window !== "undefined") {
+    window.CCompiler = CCompiler;
+}
+if (typeof module !== "undefined" && module.exports) {
+    module.exports = { CCompiler, testCompiler };
+    if (require.main === module) {
+        testCompiler();
+    }
+}
