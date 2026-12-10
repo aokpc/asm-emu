@@ -10,7 +10,7 @@
 const R = window.AsmRunner;
 
 // キャッシュ対策のバージョン。js/css/example を変えたら index.html / c.html と一緒に上げる
-const ASSET_VERSION = "20261210-2";
+const ASSET_VERSION = "20261210-3";
 
 // ---------------------------------------------------------------- 状態
 
@@ -74,6 +74,7 @@ for (const [file, label] of [
     ["mul.hf", "mul"],
     ["func.hf", "call-func"],
     ["dodge.hf", "dodge-game"],
+    ["num-hit.hf", "num-hit"],
 ]) {
     const opt = el("option", "", label);
     opt.value = file;
