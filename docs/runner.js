@@ -40,20 +40,49 @@
     const IO_ADDR = { DDRA: 1, DDRB: 2, PORTA: 3, PORTB: 4, PINA: 5, PINB: 6 };
 
     /**
-     * CPU状態を作る。memory は Uint8Array(256)。
+     * 実行モードのマジックバイト。
+     * アドレス 0x07 に 0x71 を書くと無遅延同期実行モード (state.fastMode) に入り、
+     * 0x00 を書くと通常モードに戻る。それ以外の値を書いてもモードは変わらない。
+     * 実際に遅延を止めるかどうかは呼び出し側 (script.js の RUN) が fastMode を見て決める。
+     */
+    const MAGIC_ADDR = 0x07;
+    const MAGIC_FAST = 0x71;
+
+    /**
+     * CPU状態を作る。
+     * memory は Uint8Array(256) を包んだ Proxy で、0x07 への書き込みを検知して
+     * state.fastMode を切り替える。通常のインデックス読み書きのほか、
+     * length / Array.from / fill / set / slice などもそのまま使える
+     * (メソッドは元の Uint8Array に bind されるため、fill/set は trap を通らない)。
      * @param {{memory?: ArrayLike<number>, pc?: number, zf?: number, cf?: number, sp?: number, rc?: number}} [init]
      */
     function createState(init = {}) {
-        const memory = new Uint8Array(256);
-        if (init.memory) memory.set(init.memory);
-        return {
-            memory,
+        const raw = new Uint8Array(256);
+        if (init.memory) raw.set(init.memory);
+        const state = {
+            memory: null,
             pc: init.pc || 0,
             zf: init.zf || 0,
             cf: init.cf || 0,
             sp: init.sp === undefined ? 255 : init.sp,
             rc: init.rc || 0, // 総実行数
+            fastMode: raw[MAGIC_ADDR] === MAGIC_FAST,
         };
+        state.memory = new Proxy(raw, {
+            get(target, prop) {
+                const value = Reflect.get(target, prop, target);
+                return typeof value === "function" ? value.bind(target) : value;
+            },
+            set(target, prop, value) {
+                const ok = Reflect.set(target, prop, value, target);
+                if (prop === String(MAGIC_ADDR)) {
+                    if (target[MAGIC_ADDR] === MAGIC_FAST) state.fastMode = true;
+                    else if (target[MAGIC_ADDR] === 0x00) state.fastMode = false;
+                }
+                return ok;
+            },
+        });
+        return state;
     }
 
     /** ラベル名 -> 行番号 の対応表を作る */
@@ -135,7 +164,7 @@
         if (state.pc >= code.length) {
             state.pc = 0;
             logs.push("end of program.");
-            return { done: true, pcBefore: state.pc, op: null, output, logs };
+            return { done: true, pcBefore: state.pc, op: null, output, logs, fastMode: state.fastMode };
         }
 
         const pcBefore = state.pc;
@@ -165,7 +194,9 @@
                     ? arg1.slice(1, -1)
                     : arg1;
                 const bf = new TextEncoder().encode(text);
-                memory.set(bf, parseInt(arg2, 16));
+                // memory.set だと Proxy の trap を通らないので1バイトずつ書く
+                // (0x07 に 0x71 が書かれた場合もマジックバイトとして効く)
+                bf.forEach((byte, i) => { memory[parseInt(arg2, 16) + i] = byte; });
                 memory[parseInt(arg2, 16) + bf.length] = 0;
                 break;
             }
@@ -294,7 +325,7 @@
         if (Number.isNaN(lastResult)) state.zf = 1;
         state.pc = nextPc;
 
-        return { done: false, pcBefore, op, output, logs };
+        return { done: false, pcBefore, op, output, logs, fastMode: state.fastMode };
     }
 
     /**
@@ -345,13 +376,13 @@
     /** 貼り付けテキスト (空白/カンマ区切り) を asm 行配列に変換する */
     function parseAsmText(text) {
         return text.trim().split("\n").map((line) => {
-            const parts = line.split(/[\s,]+/);
+            const parts = line.trim().split(/[\s,]+/);
             return [parts[0] || "", parts[1] || "", parts[2] || ""];
         });
     }
 
     const api = {
-        OPS, OP_KIND, REGEXP, IO_ADDR,
+        OPS, OP_KIND, REGEXP, IO_ADDR, MAGIC_ADDR, MAGIC_FAST,
         createState, buildLabels, getVal, resolveAddress,
         syncIO, step, run, operandType, parseAsmText,
     };

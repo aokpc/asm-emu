@@ -10,7 +10,7 @@
 const R = window.AsmRunner;
 
 // キャッシュ対策のバージョン。js/css/example を変えたら index.html / c.html と一緒に上げる
-const ASSET_VERSION = "20261210-1";
+const ASSET_VERSION = "20261210-2";
 
 // ---------------------------------------------------------------- 状態
 
@@ -488,10 +488,49 @@ function stopRun() {
     runTimer = null;
 }
 
+/**
+ * 無遅延同期実行区間 (0x07 に 0x71 が書かれている間)。
+ * RUN* と同じく遅延なしで回すが、I/O同期は各命令の前に行う。
+ * UI/storage 更新は区間終了後にまとめて行う。
+ * 0x00 が書かれて通常モードに戻るか、プログラム終了か、上限到達で抜ける。
+ * 上限で抜けた場合は次の tick (遅延後) にまた区間へ入るので、STOP も効く。
+ */
+const FAST_STEP_LIMIT = 1_000_000;
+function runFastSegment() {
+    const labels = R.buildLabels(asmOps);
+    let output = "";
+    let logsBuf = [];
+    let result = null;
+    let steps = 0;
+    while (cpu.fastMode && steps < FAST_STEP_LIMIT) {
+        syncIO();
+        result = R.step(cpu, asmOps, labels);
+        output += result.output;
+        logsBuf.push(...result.logs);
+        if (logsBuf.length > 320) logsBuf = logsBuf.slice(-80);
+        steps++;
+        if (result.done) break;
+    }
+    if (cpu.fastMode && steps >= FAST_STEP_LIMIT) {
+        logsBuf.push(`fast limit ${FAST_STEP_LIMIT.toLocaleString("en-US")}`);
+    }
+    appendResult({ output, logs: logsBuf });
+    refreshUI();
+    return result;
+}
+
 function startRun() {
     stopRun();
     const tick = () => {
-        const result = stepOnce();
+        // マジックバイトが立っていれば無遅延区間へ、そうでなければ遅延付きで1命令。
+        // 1命令でマジックバイトが立った場合も、そのまま区間へ入る
+        let result;
+        if (cpu.fastMode) {
+            result = runFastSegment();
+        } else {
+            result = stepOnce();
+            if (!result.done && cpu.fastMode) result = runFastSegment();
+        }
         // pc が 0 に戻ったかではなく done で止める (0行目へジャンプする
         // プログラムでも止まらなくなる。従来は pc===0 で停止していた)
         runTimer = result.done ? null : setTimeout(tick, delay || 1);
@@ -533,7 +572,8 @@ const menus = [
     {
         name: "MCLR", cb: () => {
             stopRun();
-            cpu.memory.fill(0);
+            cpu.memory.fill(0); // fill は Proxy の trap を通らないので fastMode も明示的に戻す
+            cpu.fastMode = false;
             cpu.pc = cpu.zf = cpu.cf = cpu.rc = 0;
             cpu.sp = 255;
             textLog.value = "";
