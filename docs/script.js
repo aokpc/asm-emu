@@ -9,6 +9,9 @@
 
 const R = window.AsmRunner;
 
+// キャッシュ対策のバージョン。js/css/example を変えたら index.html / c.html と一緒に上げる
+const ASSET_VERSION = "20261210-1";
+
 // ---------------------------------------------------------------- 状態
 
 function loadJSON(key, fallback) {
@@ -540,8 +543,8 @@ const menus = [
         },
     },
     { name: "CCLR", cb: clearAsm },
-    { name: "DOCS", cb: () => openPage("docs", "./docs.html") },
-    { name: "C", cb: () => openPage("C", "./c.html") },
+    { name: "DOCS", cb: () => openPage("docs", "./docs.html?v=" + ASSET_VERSION) },
+    { name: "C", cb: () => openPage("C", "./c.html?v=" + ASSET_VERSION) },
     {
         name: "LOAD", cb: () => {
             const input = el("input");
@@ -591,7 +594,7 @@ exampleSelect.addEventListener("input", () => {
         exampleSelect.value = "";
         return;
     }
-    fetch("./example/" + exampleSelect.value)
+    fetch("./example/" + exampleSelect.value + "?v=" + ASSET_VERSION)
         .then((r) => r.text())
         .then(loadStateText);
 });
