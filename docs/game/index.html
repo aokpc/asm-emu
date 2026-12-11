@@ -88,12 +88,13 @@
             <div class="actions">
                 <button id="testBtn" type="button">テスト実行</button>
                 <button id="templateBtn" type="button">テンプレートを入れる</button>
+                <button id="answerBtn" type="button">解答を見る</button>
             </div>
             <div id="result"></div>
         </aside>
         <main>
             <!-- sandboxは付けない: ゲーム側から contentWindow.AsmEmu で操作する -->
-            <iframe id="emu" src="../index.html?v=20261211-2" title="CPUエミュレータ"></iframe>
+            <iframe id="emu" src="../index.html?v=20261211-3" title="CPUエミュレータ"></iframe>
         </main>
     </div>
 
@@ -107,6 +108,9 @@
             for (let d = 2; d * d <= n; d++) if (n % d === 0) return false;
             return true;
         };
+
+        const asmRows = (text) => text.trim().split("\n")
+            .map((line) => [...line.trim().split(/\s+/), "", "", ""].slice(0, 3));
 
         // テストケース: {label, memory(初期値), addr(判定アドレス), expected}
         // 結果アドレスには期待値と違う値を先に入れておき、書かずに偶然一致するのを防ぐ
@@ -132,6 +136,14 @@
                     };
                 }),
                 template: [["", "", ""], ["END:", "", ""]],
+                answer: asmRows(`
+                    mov 0x13 0x11
+                    not 0x13
+                    inc 0x13
+                    mov 0x12 0x10
+                    add 0x12 0x13
+                    END:
+                `),
             },
             {
                 id: "mul",
@@ -153,6 +165,17 @@
                     };
                 }),
                 template: [["", "", ""], ["END:", "", ""]],
+                answer: asmRows(`
+                    mov 0x12 #0
+                    mov 0x13 0x11
+                    LOOP:
+                    cmp 0x13 #0
+                    jz END
+                    add 0x12 0x10
+                    dec 0x13
+                    jmp LOOP
+                    END:
+                `),
             },
             {
                 id: "prime",
@@ -174,6 +197,28 @@
                     };
                 }),
                 template: [["", "", ""], ["END:", "", ""]],
+                answer: asmRows(`
+                    mov 0x11 #1
+                    cmp 0x10 #2
+                    jc NOT
+                    mov 0x12 #2
+                    LOOP:
+                    cmp 0x12 0x10
+                    jz END
+                    mov 0x13 0x10
+                    MOD:
+                    cmp 0x13 0x12
+                    jc NEXT
+                    sub 0x13 0x12
+                    jz NOT
+                    jmp MOD
+                    NEXT:
+                    inc 0x12
+                    jmp LOOP
+                    NOT:
+                    mov 0x11 #0
+                    END:
+                `),
             },
         ];
 
@@ -183,6 +228,7 @@
         const resultBox = document.getElementById("result");
         const testBtn = document.getElementById("testBtn");
         const templateBtn = document.getElementById("templateBtn");
+        const answerBtn = document.getElementById("answerBtn");
         const totalBox = document.getElementById("total");
 
         let current = MISSIONS[0];
@@ -344,15 +390,26 @@
         });
         testBtn.addEventListener("click", runTests);
 
-        templateBtn.addEventListener("click", () => {
-            if (!confirm("現在のコードをテンプレートで書き換えますか？")) return;
-            localStorage.setItem("asm", JSON.stringify(current.template));
+        // コードを書き換えてエミュレータに表示する
+        function loadCode(rows) {
+            localStorage.setItem("asm", JSON.stringify(rows));
             localStorage.setItem("memory", JSON.stringify(Array(256).fill(0)));
             localStorage.setItem("param", JSON.stringify(
                 { DT: 0, RC: 0, PC: 0, ZF: 0, CF: 0, SP: 255 }));
             emu = null;
             testBtn.disabled = true;
             iframe.contentWindow.location.reload();
+        }
+
+        templateBtn.addEventListener("click", () => {
+            if (!confirm("現在のコードをテンプレートで書き換えますか？")) return;
+            loadCode(current.template);
+        });
+
+        answerBtn.addEventListener("click", () => {
+            if (!confirm("諦めて解答を見ますか？")) return;
+            if (!confirm("現在のコードを解答で書き換えますか？")) return;
+            loadCode(current.answer);
         });
 
         renderMissions();

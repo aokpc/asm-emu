@@ -78,3 +78,16 @@ describe("game/ スコア判定", () => {
         assert.ok(game.includes("const score = current.score(totalRc, cases.length)"));
     });
 });
+
+describe("game/ 解答ボタン", () => {
+    const game = fs.readFileSync(path.join(DOCS, "game", "index.html"), "utf8");
+
+    it("confirm2回を経て解答で書き換える", () => {
+        assert.ok(game.includes('id="answerBtn"'));
+        assert.ok(game.includes("解答を見る"));
+        assert.ok(game.includes('confirm("諦めて解答を見ますか？")'));
+        assert.ok(game.includes('confirm("現在のコードを解答で書き換えますか？")'));
+        assert.ok(game.includes("loadCode(current.answer)"));
+        assert.equal(game.match(/answer: asmRows\(/g).length, 3);
+    });
+});
