@@ -10,7 +10,7 @@
 const R = window.AsmRunner;
 
 // キャッシュ対策のバージョン。js/css/example を変えたら index.html / c.html と一緒に上げる
-const ASSET_VERSION = "20261211-6";
+const ASSET_VERSION = "20261211-7";
 
 // ---------------------------------------------------------------- 状態
 
@@ -587,6 +587,7 @@ const menus = [
     { name: "DOCS", cb: () => openPage("docs", "./docs.html?v=" + ASSET_VERSION) },
     { name: "C", cb: () => openPage("C", "./c.html?v=" + ASSET_VERSION) },
     { name: "GAME", cb: () => openPage("game", "./game/?v=" + ASSET_VERSION) },
+    { name: "16BIT", cb: () => openPage("16bit", "./16bit/?v=" + ASSET_VERSION) },
     {
         name: "LOAD", cb: () => {
             const input = el("input");
