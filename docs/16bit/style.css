@@ -369,3 +369,7 @@ table.io {
     -ms-overflow-style: none;
 }
 .code textarea.cell::-webkit-scrollbar { display: none; }
+
+.code textarea.cell:disabled { background-color: #ddd !important; }
+.code tr.jump-target,
+.code tr.jump-target textarea { background-color: #b3e5fc; }

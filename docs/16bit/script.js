@@ -4,7 +4,7 @@
  */
 "use strict";
 const R = window.AsmRunner16;
-const ASSET_VERSION = "20261211-12";
+const ASSET_VERSION = "20261212-1";
 const $ = (tag, cls, text) => {
     const el = document.createElement(tag);
     if (cls) el.className = cls;
@@ -256,10 +256,40 @@ function classifyCell(value, col) {
     if (/^(0x[0-9a-fA-F]+|\d+)$/.test(v)) return "int";
     return labels.has(v) ? "label" : "wrong";
 }
+const JUMP_OPS = ["jmp", "jz", "jnz", "jc", "jnc", "call"];
 function highlightCode() {
     for (const input of codeBody.querySelectorAll("textarea.cell")) {
         input.className = "cell " + classifyCell(input.value, Number(input.dataset.col));
     }
+    // 引数長に合わせて不要な引数欄を潰す (8bit版相当: disabled化し値を消す)
+    codeRows.forEach((row, i) => {
+        const op = (row[0] ?? "").trim();
+        let argc = null;
+        if (op.endsWith(":") || R.OP_KIND.take0.includes(op)) argc = 0;
+        else if (R.OP_KIND.take1r.includes(op) || R.OP_KIND.take1v.includes(op)) argc = 1;
+        else if (R.OP_KIND.take2.includes(op)) argc = 2;
+        if (argc === null) return; // 未知・入力途中は潰さない
+        for (let c = 1; c <= 2; c++) {
+            const cell = codeBody.querySelector(
+                `textarea.cell[data-row="${i}"][data-col="${c}"]`);
+            if (!cell) continue;
+            cell.disabled = c > argc;
+            if (c > argc && codeRows[i][c]) {
+                codeRows[i][c] = "";
+                cell.value = "";
+                cell.className = "cell";
+            }
+        }
+    });
+}
+/** jump系命令の行を選択したとき、移動先ラベルの行をハイライト */
+function updateJumpHighlight(rowIdx) {
+    for (const tr of codeBody.rows) tr.classList.remove("jump-target");
+    const row = codeRows[rowIdx];
+    if (!row || !JUMP_OPS.includes((row[0] ?? "").trim())) return;
+    const target = (row[1] ?? "").trim();
+    const idx = codeRows.findIndex((r) => (r[0] ?? "").trim() === target + ":");
+    if (idx !== -1) codeBody.rows[idx]?.classList.add("jump-target");
 }
 function buildCodeTable() {
     codeBody.innerHTML = "";
@@ -276,6 +306,7 @@ function buildCodeTable() {
             input.dataset.col = c;
             input.addEventListener("input", onCodeEdit);
             input.addEventListener("keydown", onCodeKeydown);
+            input.addEventListener("focus", () => updateJumpHighlight(i));
             input.addEventListener("paste", onCodePaste);
             if (c === 0) {
                 input.addEventListener("input", () => suggest(input));
@@ -361,6 +392,7 @@ function onCodeEdit(e) {
     }
     codeRows[row][col] = e.target.value;
     highlightCode();
+    updateJumpHighlight(row);
     reassemble();
 }
 /** 矢印キーによる入力欄移動・Enter改行・Backspace行削除 (8bit版相当) */
