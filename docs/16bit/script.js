@@ -4,7 +4,7 @@
  */
 "use strict";
 const R = window.AsmRunner16;
-const ASSET_VERSION = "20261212-1";
+const ASSET_VERSION = "20261212-2";
 const $ = (tag, cls, text) => {
     const el = document.createElement(tag);
     if (cls) el.className = cls;
@@ -56,7 +56,7 @@ for (const [file, name] of [["hello.hf16", "hello"], ["fib.hf16", "fib"]]) {
     exampleSelect.append(opt);
 }
 const menuButtons = {};
-for (const name of ["RUN", "STEP", "RUN*", "STOP", "RESET", "MCLR",
+for (const name of ["RUN", "STEP", "RUN*", "STOP", "MCLR", "DOCS",
     "LOAD", "SAVE", "COPY", "8BIT"]) {
     menuButtons[name] = $("button", null, name);
     menu.append(menuButtons[name]);
@@ -629,13 +629,13 @@ function runTick() {
 }
 menuButtons.RUN.addEventListener("click", () => {
     stopRun();
-    cpu.halted = false;
+    if (cpu.halted) return; // haltで停止中はMCLRまで再開しない
     runTick();
 });
 menuButtons.STEP.addEventListener("click", () => { stopRun(); doStep(); });
 menuButtons["RUN*"].addEventListener("click", () => {
     stopRun();
-    cpu.halted = false;
+    if (cpu.halted) return; // haltで停止中はMCLRまで再開しない
     refreshIO();
     const r = R.run(cpu);
     appendResult(r.output, r.logs);
@@ -643,8 +643,10 @@ menuButtons["RUN*"].addEventListener("click", () => {
     saveRam();
 });
 menuButtons.STOP.addEventListener("click", stopRun);
-menuButtons.RESET.addEventListener("click", () => {
+// MCLR: RAMクリア + CPU初期化 (旧RESETの機能を統合)
+menuButtons.MCLR.addEventListener("click", () => {
     stopRun();
+    cpu.ram.fill(0);
     cpu.regs.fill(0);
     cpu.sp = R.RAM_SIZE;
     cpu.pc = R.FLASH_BASE;
@@ -652,14 +654,11 @@ menuButtons.RESET.addEventListener("click", () => {
     cpu.halted = false;
     cpu.fastMode = false;
     cpu.io.fill(0);
-    refreshUI();
-});
-menuButtons.MCLR.addEventListener("click", () => {
-    cpu.ram.fill(0);
-    cpu.io.fill(0);
-    cpu.fastMode = false;
     saveRam();
     refreshUI();
+});
+menuButtons.DOCS.addEventListener("click", () => {
+    window.open("./docs.html?v=" + ASSET_VERSION, "_blank");
 });
 menuButtons["8BIT"].addEventListener("click", () => {
     window.open("../?v=" + ASSET_VERSION, "_blank");

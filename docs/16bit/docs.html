@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>16bit CPU 解説</title>
+<style>
+body { font-family: sans-serif; margin: 20px auto; max-width: 800px; padding: 0 16px; line-height: 1.6; }
+table { border-collapse: collapse; margin: 10px 0; }
+th, td { border: 1px solid #ddd; padding: 4px 10px; text-align: left; }
+tr:nth-child(even) { background-color: #f5f5f5; }
+code { background-color: #f0f0f0; padding: 0 4px; font-family: monospace; }
+h1 { border-bottom: 2px solid #ffb300; }
+h2 { border-bottom: 1px solid #ddd; }
+</style>
+</head>
+<body>
+<h1>16bit CPU 解説</h1>
+<p>8bit版を拡張した16bit CPUのエミュレータです。ロード・ストアアーキテクチャで、演算はレジスタと即値の間でのみ行い、メモリアクセスは <code>load</code> / <code>store</code> 系命令で行います。16bit値のメモリ配置はビッグエンディアン（上位バイトが小さいアドレス）です。</p>
+<h2>メモリマップ</h2>
+<table><tr><th>アドレス</th><th>領域</th><th>内容</th></tr>
+<tr><td>0x0000-0x07FF</td><td>RAM 2KiB</td><td>読み書き可能。スタックもここ</td></tr>
+<tr><td>0x0800</td><td>(未使用)</td><td></td></tr>
+<tr><td>0x0801-0x0807</td><td>I/Oレジスタ</td><td>下記参照</td></tr>
+<tr><td>0x0808-0x7FFF</td><td>(未使用)</td><td>読みは0、書き込み無視</td></tr>
+<tr><td>0x8000-0xFFFF</td><td>フラッシュ 32KiB</td><td>コード+rodata。書き込み無視、空きは0xFF</td></tr>
+</table>
+<h2>レジスタとフラグ</h2>
+<ul>
+<li><code>r0</code>〜<code>r15</code>: 汎用レジスタ（16bit）。<code>r0</code>も通常のレジスタで、ゼロ固定ではありません</li>
+<li><code>SP</code>: スタックポインタ（別持ち）。初期値 <code>0x0800</code>、スタックはRAM内を下向きに伸び、<code>push</code> / <code>pop</code> / <code>call</code> / <code>ret</code> は2バイト単位（ビッグエンディアン）</li>
+<li><code>PC</code>: プログラムカウンタ。初期値 <code>0x8000</code></li>
+<li><code>ZF</code>: ゼロフラグ。演算結果が0のとき1</li>
+<li><code>CF</code>: キャリーフラグ。加算の桁あふれ、減算・比較のボロー、シフトで押し出されたビット</li>
+<li><code>RC</code>: 総実行命令数</li>
+</ul>
+<h2>命令形式</h2>
+<p>全命令6バイト固定です。コードはフラッシュ <code>0x8000</code> から配置されます。</p>
+<table><tr><th>ワード</th><th>内容</th></tr>
+<tr><td>word0</td><td>opcode（上位8bit）+ 引数1モード（4bit）+ 引数2モード（4bit）</td></tr>
+<tr><td>word1</td><td>引数1の値（レジスタ番号 / 即値 / アドレス）</td></tr>
+<tr><td>word2</td><td>引数2の値</td></tr>
+</table>
+<h3>アドレッシングモード</h3>
+<table><tr><th>記法</th><th>意味</th></tr>
+<tr><td><code>rN</code></td><td>レジスタ</td></tr>
+<tr><td><code>#123</code> <code>#0x10</code></td><td>即値</td></tr>
+<tr><td><code>#ラベル</code></td><td>ラベルのアドレス即値</td></tr>
+<tr><td><code>&quot;A&quot;</code></td><td>文字コード即値</td></tr>
+<tr><td><code>ラベル</code></td><td>分岐先アドレス（jump系の引数）</td></tr>
+<tr><td><code>[0x0100]</code> <code>[ラベル]</code></td><td>メモリ（絶対アドレス）</td></tr>
+<tr><td><code>[rN]</code></td><td>メモリ（レジスタ間接）</td></tr>
+<tr><td><code>[rN+rM]</code></td><td>メモリ（レジスタ+レジスタ）</td></tr>
+</table>
+<h2>命令一覧</h2>
+<h3>データ転送</h3>
+<table><tr><th>命令</th><th>動作</th></tr>
+<tr><td><code>mov rD, src</code></td><td>rD = src（フラグ不変）</td></tr>
+<tr><td><code>load rD, [addr]</code></td><td>rD = メモリ16bit（ビッグエンディアン）</td></tr>
+<tr><td><code>loadb rD, [addr]</code></td><td>rD = メモリ8bit（ゼロ拡張）</td></tr>
+<tr><td><code>store [addr], src</code></td><td>メモリ16bit = src</td></tr>
+<tr><td><code>storeb [addr], src</code></td><td>メモリ8bit = srcの下位8bit</td></tr>
+</table>
+<h3>演算</h3>
+<table><tr><th>命令</th><th>動作</th></tr>
+<tr><td><code>add</code> / <code>adc rD, src</code></td><td>rD += src（adcはCFも加算）</td></tr>
+<tr><td><code>sub</code> / <code>sbc rD, src</code></td><td>rD -= src（sbcはCFも減算）</td></tr>
+<tr><td><code>mul</code> / <code>div</code> / <code>mod rD, src</code></td><td>乗算 / 除算 / 剰余。0除算は警告を出して結果0</td></tr>
+<tr><td><code>and</code> / <code>or</code> / <code>xor rD, src</code></td><td>ビット演算</td></tr>
+<tr><td><code>not</code> / <code>neg rD</code></td><td>ビット反転 / 符号反転</td></tr>
+<tr><td><code>inc</code> / <code>dec rD</code></td><td>+1 / -1</td></tr>
+<tr><td><code>lsl</code> / <code>lsr</code> / <code>asr rD, src</code></td><td>左シフト / 論理右シフト / 算術右シフト。src省略時は1、シフト量は下位5bit、CFは最後に押し出されたビット</td></tr>
+<tr><td><code>cmp rD, src</code></td><td>rD - src でフラグのみ更新</td></tr>
+</table>
+<p>演算結果でZFが更新されます。<code>mov</code> / <code>load</code> 系はフラグを変えません。</p>
+<h3>分岐・スタック・その他</h3>
+<table><tr><th>命令</th><th>動作</th></tr>
+<tr><td><code>jmp ラベル</code></td><td>無条件分岐</td></tr>
+<tr><td><code>jz</code> / <code>jnz ラベル</code></td><td>ZF=1 / ZF=0 で分岐</td></tr>
+<tr><td><code>jc</code> / <code>jnc ラベル</code></td><td>CF=1 / CF=0 で分岐</td></tr>
+<tr><td><code>call ラベル</code> / <code>ret</code></td><td>サブルーチン呼び出し / 復帰（戻りアドレスはスタックへ）</td></tr>
+<tr><td><code>push src</code> / <code>pop rD</code></td><td>スタックへ積む / 取り出す</td></tr>
+<tr><td><code>printn src</code></td><td>数値を10進で出力</td></tr>
+<tr><td><code>printc src</code></td><td>文字コードを出力</td></tr>
+<tr><td><code>rand rD</code></td><td>乱数（0-255）をrDへ</td></tr>
+<tr><td><code>nop</code></td><td>何もしない</td></tr>
+<tr><td><code>halt</code></td><td>停止。RUN / RUN* のループも止まり、MCLRで初期化するまで再開しません</td></tr>
+</table>
+<h2>rodata</h2>
+<p>コードの直後（2バイト境界）に定数データを配置できます。rodata表にラベル・種別・値を書きます。</p>
+<table><tr><th>種別</th><th>内容</th></tr>
+<tr><td><code>dw</code></td><td>16bit値の列（ビッグエンディアン）。例: <code>1, 0x1234</code></td></tr>
+<tr><td><code>db</code></td><td>8bit値の列。例: <code>0x41, 0x42</code></td></tr>
+<tr><td><code>str</code></td><td>文字列（UTF-8、終端に0）。例: <code>Hello, 16bit!</code></td></tr>
+</table>
+<p>ラベルは <code>#ラベル</code> でアドレスとして参照できます。文字列の出力例はサンプル <code>hello</code> を参照してください。</p>
+<h2>I/Oレジスタ</h2>
+<p>8bitのI/Oポートが2つあります。ポートAのピンがPA0〜PA7、ポートBのピンがPB0〜PB7で、画面のI/O表のIN/OUTチェックボックスに対応します。</p>
+<table><tr><th>アドレス</th><th>名前</th><th>役割</th></tr>
+<tr><td>0x0801</td><td>DDRA</td><td>ポートAの入出力方向</td></tr>
+<tr><td>0x0802</td><td>DDRB</td><td>ポートBの入出力方向</td></tr>
+<tr><td>0x0803</td><td>PORTA</td><td>ポートAの出力値</td></tr>
+<tr><td>0x0804</td><td>PORTB</td><td>ポートBの出力値</td></tr>
+<tr><td>0x0805</td><td>PINA</td><td>ポートAの入力値</td></tr>
+<tr><td>0x0806</td><td>PINB</td><td>ポートBの入力値</td></tr>
+<tr><td>0x0807</td><td>(マジックバイト)</td><td>実行モード切替</td></tr>
+</table>
+<ul>
+<li>DDR: ビット1で出力、0で入力。初期値（MCLR後）は0で全ピン入力</li>
+<li>PORT: 書き込んだ値がOUTにそのまま表示されます（DDRでマスクされません）</li>
+<li>PIN: <code>PINA = (~DDRA) &amp; IN_A</code>、<code>PINB = (~DDRB) &amp; IN_B</code>。出力ピンは常時0、書き込んでも同期で上書きされます</li>
+<li>同期タイミング: STEP / RUN は命令ごとに同期、RUN* は開始前と終了後のみ（実行中PINは固定）</li>
+</ul>
+<h3>マジックバイト</h3>
+<p><code>0x0807</code> に <code>0x71</code> を書き込むと、RUNでも遅延なしの同期実行モードに移行します。<code>0x00</code> を書き込むと通常の遅延実行に戻ります。1フレーム分を高速に実行してから遅延で待つ、といった使い方ができます。</p>
+<h2>操作</h2>
+<ul>
+<li><code>RUN</code>: DT（実行遅延）間隔で実行。<code>STEP</code>: 1命令実行。<code>RUN*</code>: 遅延なしで一気に実行（上限1000万命令）。<code>STOP</code>: 停止</li>
+<li><code>MCLR</code>: RAMクリア+CPU初期化（レジスタ・SP・PC・フラグ・RC・I/Oを初期値へ）。<code>halt</code> 停止からの再開もMCLRで行います</li>
+<li><code>LOAD</code> / <code>SAVE</code>: <code>.hf16</code> ファイル（コード・rodata・RAM・パラメータ）の読み書き。<code>COPY</code>: コードをCSV形式でコピー</li>
+<li>各パネルは見出しバーのドラッグで移動でき、左端のボタンで最上位に表示できます</li>
+<li>コードエディタ: Enterで次行挿入、矢印キーで入力欄移動、空の命令欄でBackspaceすると行削除、複数行ペースト対応。命令を入力するとサジェストが表示され、引数長に応じて不要な引数欄が潰れます。jump系命令の行を選択すると移動先ラベルがハイライトされます</li>
+<li>RAMビューは8ページ（256B×8）切替、フラッシュビューはhex表示と逆アセンブル表示の切替ができます</li>
+</ul>
+<h2>サンプル</h2>
+<ul>
+<li><code>hello</code>: rodataの文字列を出力</li>
+<li><code>fib</code>: フィボナッチ数列の先頭20項を出力</li>
+</ul>
+</body>
+</html>
