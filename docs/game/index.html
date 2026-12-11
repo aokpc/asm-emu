@@ -60,6 +60,7 @@
         #result .clear { color: #060; font-size: 1.15em; font-weight: bold; }
         #result .fail { color: #c00; font-weight: bold; }
         #result table { border-collapse: collapse; margin-top: 0.5em; font-size: 0.9em; }
+        #result td { word-break: break-all; }
         #result th, #result td {
             border: 1px solid #ccc;
             padding: 0.2em 0.5em;
@@ -94,7 +95,7 @@
         </aside>
         <main>
             <!-- sandboxは付けない: ゲーム側から contentWindow.AsmEmu で操作する -->
-            <iframe id="emu" src="../index.html?v=20261211-3" title="CPUエミュレータ"></iframe>
+            <iframe id="emu" src="../index.html?v=20261211-5" title="CPUエミュレータ"></iframe>
         </main>
     </div>
 
@@ -111,6 +112,30 @@
 
         const asmRows = (text) => text.trim().split("\n")
             .map((line) => [...line.trim().split(/\s+/), "", "", ""].slice(0, 3));
+
+        // mulミッションのテスト入力 (乱数の組100件、ハードコード)
+        const MUL_CASES = [
+            [247, 75], [53, 148], [149, 205], [210, 64], [108, 220],
+            [105, 247], [110, 172], [72, 253], [182, 73], [38, 155],
+            [135, 181], [149, 24], [178, 133], [149, 89], [72, 105],
+            [82, 150], [249, 243], [187, 223], [195, 245], [107, 206],
+            [170, 39], [153, 246], [121, 122], [246, 171], [138, 47],
+            [144, 181], [104, 4], [112, 236], [157, 202], [173, 209],
+            [96, 231], [78, 217], [39, 84], [45, 143], [152, 143],
+            [238, 117], [129, 124], [30, 15], [116, 209], [203, 100],
+            [111, 166], [2, 115], [136, 113], [32, 185], [224, 129],
+            [182, 208], [183, 155], [144, 41], [17, 204], [159, 203],
+            [39, 69], [202, 190], [249, 53], [109, 112], [23, 99],
+            [57, 29], [6, 167], [135, 10], [26, 93], [126, 246],
+            [237, 122], [125, 5], [180, 69], [170, 52], [68, 223],
+            [255, 144], [2, 13], [112, 144], [252, 121], [128, 182],
+            [85, 147], [76, 76], [211, 250], [240, 52], [166, 68],
+            [71, 49], [158, 36], [73, 29], [238, 193], [196, 124],
+            [167, 149], [106, 40], [122, 246], [191, 41], [142, 178],
+            [192, 22], [12, 79], [97, 186], [142, 172], [42, 1],
+            [5, 85], [246, 79], [172, 32], [63, 68], [203, 31],
+            [235, 128], [207, 5], [227, 127], [53, 68], [218, 84],
+        ];
 
         // テストケース: {label, memory(初期値), addr(判定アドレス), expected}
         // 結果アドレスには期待値と違う値を先に入れておき、書かずに偶然一致するのを防ぐ
@@ -154,9 +179,8 @@
                 scoreDetail: (totalRc, count) => `平均RC ${formatPt(totalRc / count)}`,
                 forbidden: ["mul"],
                 desc: "0x10 * 0x11 = 0x12 となるようにする（桁溢れは無視）。" +
-                    "0x10、0x11をランダムで変えて10回テストする。",
-                makeCases: () => Array.from({ length: 10 }, () => {
-                    const a = randByte(), b = randByte();
+                    "ハードコードされた乱数の組100件でテストする。",
+                makeCases: () => MUL_CASES.map(([a, b]) => {
                     const expected = (a * b) & 0xff;
                     return {
                         label: `0x10=${a}, 0x11=${b}`,
@@ -179,7 +203,7 @@
             },
             {
                 id: "prime",
-                title: "3. 素数判定プログラム",
+                title: "3. 素数判定プログラムα",
                 clearPt: 400000,
                 // ここだけ平均ではなくRC合計で引く
                 score: (totalRc, count) => 400000 - totalRc,
@@ -217,6 +241,59 @@
                     jmp LOOP
                     NOT:
                     mov 0x11 #0
+                    END:
+                `),
+            },
+            {
+                id: "prime-beta",
+                title: "4. 素数判定プログラムβ",
+                clearPt: 400000,
+                score: (totalRc, count) => 400000 - totalRc,
+                scoreDesc: "スコアpt = クリアpt - テストの実行回数(RC)合計",
+                scoreDetail: (totalRc, count) => `RC合計 ${totalRc.toLocaleString()}`,
+                forbidden: [],
+                maxRc: 400_000, // このミッションのみ上限40万命令
+                desc: "1〜255までの素数を、カンマ区切りでprintする" +
+                    "（例: 2,3,5,7,…、末尾のカンマや改行はなし）。",
+                makeCases: () => [{
+                    label: "出力",
+                    memory: {},
+                    expectedOutput: Array.from({ length: 254 }, (_, i) => i + 2)
+                        .filter(isPrime).join(","),
+                }],
+                template: [["", "", ""], ["END:", "", ""]],
+                answer: asmRows(`
+                    mov 0x10 #1
+                    mov 0x11 #1
+                    LOOP:
+                    cmp 0x10 #2
+                    jc NEXT
+                    mov 0x12 #2
+                    CHECK:
+                    cmp 0x12 0x10
+                    jz PRIME
+                    mov 0x13 0x10
+                    MOD:
+                    cmp 0x13 0x12
+                    jc NEXTD
+                    sub 0x13 0x12
+                    jz NEXT
+                    jmp MOD
+                    NEXTD:
+                    inc 0x12
+                    jmp CHECK
+                    PRIME:
+                    cmp 0x11 #0
+                    jz COMMA
+                    mov 0x11 #0
+                    jmp PRINT
+                    COMMA:
+                    printc #44
+                    PRINT:
+                    printn 0x10
+                    NEXT:
+                    inc 0x10
+                    jnz LOOP
                     END:
                 `),
             },
@@ -323,13 +400,15 @@
             let passCount = 0;
             for (const testCase of cases) {
                 emu.reset(testCase.memory, false);
-                const result = emu.runSync(MAX_RC, false);
-                const actual = emu.cpu.memory[testCase.addr];
+                const result = emu.runSync(current.maxRc || MAX_RC, false);
+                const isOutput = testCase.expectedOutput !== undefined;
+                const actual = isOutput ? result.output : emu.cpu.memory[testCase.addr];
+                const expected = isOutput ? testCase.expectedOutput : testCase.expected;
                 const rc = emu.cpu.rc;
                 totalRc += rc;
-                const pass = result.reason === "end" && actual === testCase.expected;
+                const pass = result.reason === "end" && actual === expected;
                 if (pass) passCount++;
-                rows.push({ ...testCase, actual, rc, pass, reason: result.reason });
+                rows.push({ ...testCase, expected, actual, rc, pass, reason: result.reason });
             }
             emu.refreshUI(); // 最後のテストの状態をエミュレータに表示
 

@@ -88,6 +88,36 @@ describe("game/ 解答ボタン", () => {
         assert.ok(game.includes('confirm("諦めて解答を見ますか？")'));
         assert.ok(game.includes('confirm("現在のコードを解答で書き換えますか？")'));
         assert.ok(game.includes("loadCode(current.answer)"));
-        assert.equal(game.match(/answer: asmRows\(/g).length, 3);
+        assert.equal(game.match(/answer: asmRows\(/g).length, 4);
+    });
+});
+
+describe("game/ mulテストケース", () => {
+    const game = fs.readFileSync(path.join(DOCS, "game", "index.html"), "utf8");
+
+    it("ハードコードされた乱数の組が100件ある", () => {
+        const table = game.match(/const MUL_CASES = \[([\s\S]*?)\];/)[1];
+        const pairs = [...table.matchAll(/\[(\d+), (\d+)\]/g)];
+        assert.equal(pairs.length, 100);
+        for (const [, a, b] of pairs) {
+            assert.ok(Number(a) <= 255 && Number(b) <= 255);
+        }
+        assert.ok(game.includes("makeCases: () => MUL_CASES.map(([a, b]) => {"));
+    });
+});
+
+describe("game/ 素数α・β", () => {
+    const game = fs.readFileSync(path.join(DOCS, "game", "index.html"), "utf8");
+
+    it("3がα、4がβでクリアpt400000・出力判定", () => {
+        assert.ok(game.includes('title: "3. 素数判定プログラムα"'));
+        assert.ok(game.includes('title: "4. 素数判定プログラムβ"'));
+        assert.ok(game.includes('id: "prime-beta"'));
+        assert.ok(game.includes("expectedOutput:"));
+        assert.ok(game.includes("maxRc: 400_000"));
+        assert.ok(game.includes(".filter(isPrime).join(\",\")"));
+        // βはMUL_CASESではなくMISSIONS内 (αより後) にある
+        assert.ok(game.indexOf("素数判定プログラムβ") >
+            game.indexOf("素数判定プログラムα"));
     });
 });
