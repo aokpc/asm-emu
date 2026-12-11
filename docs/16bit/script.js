@@ -4,7 +4,7 @@
  */
 "use strict";
 const R = window.AsmRunner16;
-const ASSET_VERSION = "20261211-10";
+const ASSET_VERSION = "20261211-11";
 const $ = (tag, cls, text) => {
     const el = document.createElement(tag);
     if (cls) el.className = cls;
@@ -675,6 +675,52 @@ window.AsmEmu16 = {
 };
 
 main.append(ramBox, paramBox, codeBox, rodataBox, flashBox, ioBox, outBox);
+
+// ---------------------------------------------------------------- ウィンドウ化
+// 各要素をドラッグ移動可能なポップアップウィンドウ風に表示し、
+// 左端のボタンで各ウィンドウを最上位に表示する。
+const WINDOWS = [
+    ["RAM", ramBox, 48, 10],
+    ["パラメータ", paramBox, 740, 10],
+    ["コード", codeBox, 1160, 10],
+    ["rodata", rodataBox, 48, 470],
+    ["フラッシュ", flashBox, 520, 470],
+    ["I/O", ioBox, 1140, 470],
+    ["出力", outBox, 48, 620],
+];
+let topZ = 10;
+const dock = $("div", "dock");
+for (const [name, box, x, y] of WINDOWS) {
+    box.classList.add("window");
+    box.style.left = x + "px";
+    box.style.top = y + "px";
+    box.style.zIndex = ++topZ;
+    const bringToFront = () => { box.style.zIndex = ++topZ; };
+    box.addEventListener("pointerdown", bringToFront);
+    // 見出し (h3) をドラッグハンドルにする
+    for (const handle of box.querySelectorAll("h3")) {
+        handle.classList.add("titlebar");
+        handle.addEventListener("pointerdown", (e) => {
+            const dx = e.clientX - box.offsetLeft;
+            const dy = e.clientY - box.offsetTop;
+            const move = (ev) => {
+                box.style.left = Math.max(40, ev.clientX - dx) + "px";
+                box.style.top = Math.max(0, ev.clientY - dy) + "px";
+            };
+            const up = () => {
+                document.removeEventListener("pointermove", move);
+                document.removeEventListener("pointerup", up);
+            };
+            document.addEventListener("pointermove", move);
+            document.addEventListener("pointerup", up);
+            e.preventDefault();
+        });
+    }
+    const btn = $("button", null, name);
+    btn.addEventListener("click", bringToFront);
+    dock.append(btn);
+}
+document.body.append(dock);
 
 // ---------------------------------------------------------------- 初期表示
 buildCodeTable();

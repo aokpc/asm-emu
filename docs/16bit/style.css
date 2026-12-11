@@ -34,7 +34,8 @@ body {
 .main {
     width: 100vw;
     height: 100vh;
-    overflow: scroll;
+    overflow: hidden;
+    position: relative;
     display: flex;
     flex-direction: row;
     flex-wrap: wrap;
@@ -320,3 +321,41 @@ table.io {
     cursor: pointer;
 }
 .code .sug.down { top: 20px; }
+
+/* ポップアップウィンドウ風パネル */
+.panel.window {
+    position: absolute;
+    margin: 0;
+    background-color: #fff;
+    border: 1px solid #999;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+    max-height: 95vh;
+    overflow: auto;
+}
+.panel.window > h3.titlebar {
+    margin: 0;
+    padding: 4px 8px;
+    background-color: #eee;
+    border-bottom: 1px solid #ccc;
+    cursor: move;
+    user-select: none;
+    touch-action: none;
+}
+/* 左端ドック: 各ウィンドウを最上位に表示するボタン */
+.dock {
+    position: fixed;
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 60;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.dock button {
+    writing-mode: vertical-rl;
+    padding: 10px 4px;
+    font-size: small;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+    cursor: pointer;
+}
