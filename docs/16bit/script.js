@@ -4,7 +4,7 @@
  */
 "use strict";
 const R = window.AsmRunner16;
-const ASSET_VERSION = "20261211-8";
+const ASSET_VERSION = "20261211-9";
 const $ = (tag, cls, text) => {
     const el = document.createElement(tag);
     if (cls) el.className = cls;
@@ -86,7 +86,7 @@ paramBox.append(paramTable);
 main.append(paramBox);
 
 // レジスタ
-const regBox = $("div", "panel");
+const regBox = paramBox; // パラメータとレジスタは同じdivで管理（空白削減）
 regBox.append($("h3", null, "レジスタ"));
 const regTable = $("table", "regs");
 const regInputs = [];
@@ -105,7 +105,6 @@ for (let row = 0; row < 4; row++) {
     regTable.append(tr);
 }
 regBox.append(regTable);
-main.append(regBox);
 
 // コード編集
 const codeBox = $("div", "panel");
@@ -619,7 +618,7 @@ window.AsmEmu16 = {
     stopRun,
 };
 
-main.append(ramBox, paramBox, regBox, codeBox, rodataBox, flashBox, ioBox, outBox);
+main.append(ramBox, paramBox, codeBox, rodataBox, flashBox, ioBox, outBox);
 
 // ---------------------------------------------------------------- 初期表示
 buildCodeTable();
