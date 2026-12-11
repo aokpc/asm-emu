@@ -88,7 +88,7 @@ describe("game/ 解答ボタン", () => {
         assert.ok(game.includes('confirm("諦めて解答を見ますか？")'));
         assert.ok(game.includes('confirm("現在のコードを解答で書き換えますか？")'));
         assert.ok(game.includes("loadCode(current.answer)"));
-        assert.equal(game.match(/answer: asmRows\(/g).length, 4);
+        assert.equal(game.match(/answer: asmRows\(/g).length, 6);
     });
 });
 
@@ -119,5 +119,26 @@ describe("game/ 素数α・β", () => {
         // βはMUL_CASESではなくMISSIONS内 (αより後) にある
         assert.ok(game.indexOf("素数判定プログラムβ") >
             game.indexOf("素数判定プログラムα"));
+    });
+});
+
+describe("game/ 16bit加算・乗算", () => {
+    const game = fs.readFileSync(path.join(DOCS, "game", "index.html"), "utf8");
+
+    it("ミッション5・6とハードコード100組ずつ", () => {
+        assert.ok(game.includes('title: "5. 16bit加算"'));
+        assert.ok(game.includes('title: "6. 16bit乗算"'));
+        for (const name of ["ADD16_CASES", "MUL16_CASES"]) {
+            const table = game.match(
+                new RegExp(`const ${name} = \\[([\\s\\S]*?)\\];`))[1];
+            const pairs = [...table.matchAll(/\[(\d+), (\d+)\]/g)];
+            assert.equal(pairs.length, 100, name);
+            for (const [, a, b] of pairs) {
+                assert.ok(Number(a) <= 65535 && Number(b) <= 65535);
+            }
+        }
+        assert.ok(game.includes("expectedBytes:"));
+        // ビッグエンディアン指定
+        assert.ok(game.includes("0x10: a >> 8, 0x11: a & 0xff"));
     });
 });
