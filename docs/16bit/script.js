@@ -4,7 +4,7 @@
  */
 "use strict";
 const R = window.AsmRunner16;
-const ASSET_VERSION = "20261211-7";
+const ASSET_VERSION = "20261211-8";
 const $ = (tag, cls, text) => {
     const el = document.createElement(tag);
     if (cls) el.className = cls;
@@ -68,14 +68,21 @@ document.body.append(menu);
 const paramBox = $("div", "panel");
 paramBox.append($("h3", null, "パラメータ"));
 const paramInputs = {};
-for (const name of ["DT", "RC", "PC", "SP", "ZF", "CF"]) {
-    const label = $("label", null, name + " ");
+const paramTable = $("table", "param-table");
+for (const [name, label] of [["DT", "実行遅延"], ["RC", "総実行数"],
+    ["PC", "プログラムカウンタ"], ["SP", "スタックポインタ"],
+    ["ZF", "ゼロフラグ"], ["CF", "キャリーフラグ"]]) {
+    const tr = $("tr");
+    tr.append($("th", null, label));
+    const td = $("td");
     const input = $("input", "param");
     input.dataset.name = name;
-    label.append(input);
-    paramBox.append(label);
+    td.append(input);
+    tr.append(td);
+    paramTable.append(tr);
     paramInputs[name] = input;
 }
+paramBox.append(paramTable);
 main.append(paramBox);
 
 // レジスタ
@@ -136,7 +143,7 @@ ramBox.append($("h3", null, "RAM 2KiB (0x0000-0x07FF)"));
 const ramTabs = $("div", "tabs");
 const ramTabBtns = [];
 for (let p = 0; p < 8; p++) {
-    const btn = $("button", null, `page${p} ${hex(p * 256)}`);
+    const btn = $("button", null, `${p}:${hex(p * 256)}`);
     btn.addEventListener("click", () => { ramPage = p; refreshRam(); });
     ramTabs.append(btn);
     ramTabBtns.push(btn);
@@ -196,15 +203,18 @@ for (const port of ["A", "B"]) {
 main.append(ioBox);
 
 // 出力・ログ
-const outBox = $("div", "panel");
-outBox.append($("h3", null, "出力"));
+const outBox = $("div", "panel out-panel");
+const outCol = $("div");
+outCol.append($("h3", null, "出力"));
 const outputArea = $("textarea", "output");
 outputArea.rows = 6;
-outBox.append(outputArea);
-outBox.append($("h3", null, "ログ"));
+outCol.append(outputArea);
+const logCol = $("div");
+logCol.append($("h3", null, "ログ"));
 const logArea = $("textarea", "log");
 logArea.rows = 6;
-outBox.append(logArea);
+logCol.append(logArea);
+outBox.append(outCol, logCol);
 main.append(outBox);
 
 // ---------------------------------------------------------------- 編集表
@@ -608,6 +618,8 @@ window.AsmEmu16 = {
     refreshUI,
     stopRun,
 };
+
+main.append(ramBox, paramBox, regBox, codeBox, rodataBox, flashBox, ioBox, outBox);
 
 // ---------------------------------------------------------------- 初期表示
 buildCodeTable();
