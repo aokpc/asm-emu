@@ -54,7 +54,7 @@ describe("game/", () => {
 
     it("3ミッションとクリアpt・禁止命令が定義されている", () => {
         for (const text of ["clearPt: 1000", "clearPt: 2000", "clearPt: 400000",
-            'forbidden: ["sub", "sbc"]', 'forbidden: ["mul"]']) {
+            'forbidden: ["sub", "sbc", "neg"]', 'forbidden: ["mul"]']) {
             assert.ok(game.includes(text), text);
         }
     });

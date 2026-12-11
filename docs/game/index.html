@@ -93,7 +93,7 @@
         </aside>
         <main>
             <!-- sandboxは付けない: ゲーム側から contentWindow.AsmEmu で操作する -->
-            <iframe id="emu" src="../index.html?v=20261211-1" title="CPUエミュレータ"></iframe>
+            <iframe id="emu" src="../index.html?v=20261211-2" title="CPUエミュレータ"></iframe>
         </main>
     </div>
 
@@ -113,13 +113,13 @@
         const MISSIONS = [
             {
                 id: "sub",
-                title: "1. sub、sbcを使わずに引き算を作る",
+                title: "1. sub、sbc、negを使わずに引き算を作る",
                 clearPt: 1000,
                 // スコア判定はミッション(テスト)側で定義する
                 score: (totalRc, count) => 1000 - totalRc / count,
                 scoreDesc: "スコアpt = クリアpt - テストの実行回数(RC)平均",
                 scoreDetail: (totalRc, count) => `平均RC ${formatPt(totalRc / count)}`,
-                forbidden: ["sub", "sbc"],
+                forbidden: ["sub", "sbc", "neg"],
                 desc: "0x10 - 0x11 = 0x12 となるようにする（桁溢れは無視）。" +
                     "0x10、0x11をランダムで変えて10回テストする。",
                 makeCases: () => Array.from({ length: 10 }, () => {
