@@ -4,7 +4,7 @@
  */
 "use strict";
 const R = window.AsmRunner16;
-const ASSET_VERSION = "20261211-11";
+const ASSET_VERSION = "20261211-12";
 const $ = (tag, cls, text) => {
     const el = document.createElement(tag);
     if (cls) el.className = cls;
@@ -118,8 +118,6 @@ codeTable.append(codeHead);
 const codeBody = $("tbody");
 codeTable.append(codeBody);
 codeBox.append(codeTable);
-const addCodeBtn = $("button", null, "行追加");
-codeBox.append(addCodeBtn);
 main.append(codeBox);
 const sug = $("div", "sug down");
 sug.style.display = "none";
@@ -259,7 +257,7 @@ function classifyCell(value, col) {
     return labels.has(v) ? "label" : "wrong";
 }
 function highlightCode() {
-    for (const input of codeBody.querySelectorAll("input.cell")) {
+    for (const input of codeBody.querySelectorAll("textarea.cell")) {
         input.className = "cell " + classifyCell(input.value, Number(input.dataset.col));
     }
 }
@@ -271,11 +269,14 @@ function buildCodeTable() {
         tr.append($("td", "addr", ""));
         for (let c = 0; c < 3; c++) {
             const td = $("td");
-            const input = $("input", "cell");
+            const input = $("textarea", "cell");
+            input.rows = 1;
             input.value = row[c] ?? "";
             input.dataset.row = i;
             input.dataset.col = c;
             input.addEventListener("input", onCodeEdit);
+            input.addEventListener("keydown", onCodeKeydown);
+            input.addEventListener("paste", onCodePaste);
             if (c === 0) {
                 input.addEventListener("input", () => suggest(input));
                 input.addEventListener("focusout", () => {
@@ -286,15 +287,6 @@ function buildCodeTable() {
             td.append(input);
             tr.append(td);
         }
-        const td = $("td");
-        const del = $("button", "del", "×");
-        del.addEventListener("click", () => {
-            codeRows.splice(i, 1);
-            buildCodeTable();
-            reassemble();
-        });
-        td.append(del);
-        tr.append(td);
         codeBody.append(tr);
     });
     highlightCode();
@@ -340,9 +332,96 @@ function buildRodataTable() {
         rodataBody.append(tr);
     });
 }
+function focusCodeCell(row, col) {
+    codeBody.querySelector(`textarea.cell[data-row="${row}"][data-col="${col}"]`)?.focus();
+}
+function parseCodeText(text) {
+    return text.split(/\r?\n/).filter((l) => l.trim() !== "")
+        .map((l) => {
+            const cols = l.split(/[\s,]+/).filter(Boolean);
+            return [cols[0] ?? "", cols[1] ?? "", cols[2] ?? ""];
+        });
+}
 function onCodeEdit(e) {
-    codeRows[Number(e.target.dataset.row)][Number(e.target.dataset.col)] = e.target.value;
+    const row = Number(e.target.dataset.row);
+    const col = Number(e.target.dataset.col);
+    // スマホの改行キー等で改行が入ったら行を分割する
+    if (e.target.value.includes("\n")) {
+        const parts = e.target.value.split("\n");
+        codeRows[row][col] = parts[0];
+        parts.slice(1).forEach((part, i) => {
+            const newRow = ["", "", ""];
+            newRow[col] = part;
+            codeRows.splice(row + 1 + i, 0, newRow);
+        });
+        buildCodeTable();
+        focusCodeCell(row + parts.length - 1, col);
+        reassemble();
+        return;
+    }
+    codeRows[row][col] = e.target.value;
     highlightCode();
+    reassemble();
+}
+/** 矢印キーによる入力欄移動・Enter改行・Backspace行削除 (8bit版相当) */
+function onCodeKeydown(k) {
+    const input = k.target;
+    const pos = Number(input.dataset.row);
+    const type = Number(input.dataset.col);
+    switch (k.code) {
+        case "Enter":
+            codeRows.splice(pos + 1, 0, ["", "", ""]);
+            buildCodeTable();
+            focusCodeCell(pos + 1, type);
+            reassemble();
+            k.preventDefault();
+            break;
+        case "ArrowDown":
+            focusCodeCell(pos + 1, type);
+            k.preventDefault();
+            break;
+        case "ArrowUp":
+            focusCodeCell(pos - 1, type);
+            k.preventDefault();
+            break;
+        case "ArrowRight":
+        case "Space":
+            if (input.selectionStart === input.value.length) {
+                focusCodeCell(pos, (type + 1) % 3);
+                k.preventDefault();
+            }
+            break;
+        case "ArrowLeft":
+            if (input.selectionStart === 0) {
+                focusCodeCell(pos, (type + 2) % 3);
+                k.preventDefault();
+            }
+            break;
+        case "Backspace":
+            if (type === 0 && input.value.length === 0 && codeRows.length !== 1) {
+                codeRows.splice(pos, 1);
+                buildCodeTable();
+                focusCodeCell(pos - 1, 0);
+                reassemble();
+                k.preventDefault();
+            } else if (input.value.length === 0) {
+                focusCodeCell(pos, type - 1);
+                k.preventDefault();
+            }
+            break;
+    }
+}
+function onCodePaste(e) {
+    const text = e.clipboardData.getData("text");
+    if (!text.includes("\n")) return;
+    e.preventDefault();
+    const pos = Number(e.target.dataset.row);
+    const rows = parseCodeText(text);
+    if (!rows.length) return;
+    codeRows[pos] = rows[0];
+    rows.slice(1).forEach((r, i) => codeRows.splice(pos + 1 + i, 0, r));
+    buildCodeTable();
+    focusCodeCell(pos + rows.length, 0);
     reassemble();
 }
 function onRodataEdit(e) {
@@ -350,11 +429,6 @@ function onRodataEdit(e) {
     highlightCode();
     reassemble();
 }
-addCodeBtn.addEventListener("click", () => {
-    codeRows.push(["", "", ""]);
-    buildCodeTable();
-    reassemble();
-});
 addRodataBtn.addEventListener("click", () => {
     rodataRows.push(["", "dw", ""]);
     buildRodataTable();

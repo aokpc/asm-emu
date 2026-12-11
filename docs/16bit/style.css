@@ -134,7 +134,7 @@ body {
     position: relative;
 }
 
-.code input.cell,
+.code textarea.cell,
 .rodata input.cell {
     text-align: center;
     font-size: small;
@@ -160,7 +160,7 @@ body {
 }
 
 .code tr.pc,
-.code tr.pc input {
+.code tr.pc textarea {
     background-color: #ffb300;
 }
 
@@ -295,13 +295,13 @@ table.io {
 }
 
 /* 構文ハイライト (8bit版 .asm textarea.* 相当) */
-.code input.cell.op { color: darkblue; }
-.code input.cell.label { color: darkgreen; }
-.code input.cell.wrong { color: darkred; }
-.code input.cell.ascii { color: darkgoldenrod; }
-.code input.cell.int { color: darkkhaki; }
-.code input.cell.point { color: darkviolet; }
-.code input.cell.var { color: darkturquoise; }
+.code textarea.cell.op { color: darkblue; }
+.code textarea.cell.label { color: darkgreen; }
+.code textarea.cell.wrong { color: darkred; }
+.code textarea.cell.ascii { color: darkgoldenrod; }
+.code textarea.cell.int { color: darkkhaki; }
+.code textarea.cell.point { color: darkviolet; }
+.code textarea.cell.var { color: darkturquoise; }
 
 /* 命令サジェスト (8bit版 .sug 相当) */
 .code .sug {
@@ -359,3 +359,13 @@ table.io {
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
     cursor: pointer;
 }
+
+/* コードセルは8bit版 .asm textarea 相当 */
+.code textarea.cell {
+    display: block;
+    resize: none;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+.code textarea.cell::-webkit-scrollbar { display: none; }

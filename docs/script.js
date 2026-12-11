@@ -10,7 +10,7 @@
 const R = window.AsmRunner;
 
 // キャッシュ対策のバージョン。js/css/example を変えたら index.html / c.html と一緒に上げる
-const ASSET_VERSION = "20261211-11";
+const ASSET_VERSION = "20261211-12";
 
 // ---------------------------------------------------------------- 状態
 
