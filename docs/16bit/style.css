@@ -292,3 +292,31 @@ table.io {
     display: flex;
     flex-direction: row;
 }
+
+/* 構文ハイライト (8bit版 .asm textarea.* 相当) */
+.code input.cell.op { color: darkblue; }
+.code input.cell.label { color: darkgreen; }
+.code input.cell.wrong { color: darkred; }
+.code input.cell.ascii { color: darkgoldenrod; }
+.code input.cell.int { color: darkkhaki; }
+.code input.cell.point { color: darkviolet; }
+.code input.cell.var { color: darkturquoise; }
+
+/* 命令サジェスト (8bit版 .sug 相当) */
+.code .sug {
+    background-color: #ccc;
+    text-align: start;
+    z-index: 100;
+    position: absolute;
+    left: 0;
+    max-height: 100px;
+    min-width: 100px;
+    overflow-y: scroll;
+}
+.code .sug div {
+    border-bottom: 1px solid;
+    padding: 1px;
+    height: 24px;
+    cursor: pointer;
+}
+.code .sug.down { top: 20px; }

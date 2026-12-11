@@ -4,7 +4,7 @@
  */
 "use strict";
 const R = window.AsmRunner16;
-const ASSET_VERSION = "20261211-9";
+const ASSET_VERSION = "20261211-10";
 const $ = (tag, cls, text) => {
     const el = document.createElement(tag);
     if (cls) el.className = cls;
@@ -121,6 +121,27 @@ codeBox.append(codeTable);
 const addCodeBtn = $("button", null, "行追加");
 codeBox.append(addCodeBtn);
 main.append(codeBox);
+const sug = $("div", "sug down");
+sug.style.display = "none";
+let sugTarget = null;
+for (const op of R.OPS) {
+    const item = $("div", null, op);
+    item.addEventListener("pointerdown", () => {
+        if (!sugTarget) return;
+        sugTarget.value = op;
+        sugTarget.dispatchEvent(new Event("input"));
+        const target = sugTarget;
+        setTimeout(() => target.focus());
+    });
+    sug.append(item);
+}
+function suggest(input) {
+    sugTarget = input;
+    input.parentElement.append(sug);
+    sug.style.display = "block";
+    const i = R.OPS.findIndex((op) => op >= input.value);
+    sug.scroll(0, (i === -1 ? R.OPS.length - 1 : i) * 27);
+}
 
 // rodata編集
 const rodataBox = $("div", "panel");
@@ -217,6 +238,31 @@ outBox.append(outCol, logCol);
 main.append(outBox);
 
 // ---------------------------------------------------------------- 編集表
+/** 構文ハイライトの分類 (8bit版と同じ色分け) */
+function classifyCell(value, col) {
+    const v = value.trim();
+    if (!v) return "";
+    const labels = new Set([
+        ...codeRows.map((r) => (r[0] ?? "").trim()).filter((s) => s.endsWith(":")).map((s) => s.slice(0, -1)),
+        ...rodataRows.map((r) => (r[0] ?? "").trim()).filter(Boolean),
+    ]);
+    if (col === 0) {
+        if (v.endsWith(":")) return "label";
+        return R.OPS.includes(v) ? "op" : "wrong";
+    }
+    if (/^r(1[0-5]|[0-9])$/.test(v)) return "var";
+    if (/^"."$/.test(v)) return "ascii";
+    if (/^#(0x[0-9a-fA-F]+|\d+)$/.test(v)) return "int";
+    if (v.startsWith("#")) return labels.has(v.slice(1)) ? "label" : "wrong";
+    if (/^\[.+\]$/.test(v)) return "point";
+    if (/^(0x[0-9a-fA-F]+|\d+)$/.test(v)) return "int";
+    return labels.has(v) ? "label" : "wrong";
+}
+function highlightCode() {
+    for (const input of codeBody.querySelectorAll("input.cell")) {
+        input.className = "cell " + classifyCell(input.value, Number(input.dataset.col));
+    }
+}
 function buildCodeTable() {
     codeBody.innerHTML = "";
     codeRows.forEach((row, i) => {
@@ -230,6 +276,13 @@ function buildCodeTable() {
             input.dataset.row = i;
             input.dataset.col = c;
             input.addEventListener("input", onCodeEdit);
+            if (c === 0) {
+                input.addEventListener("input", () => suggest(input));
+                input.addEventListener("focusout", () => {
+                    sugTarget = null;
+                    sug.style.display = "none";
+                });
+            }
             td.append(input);
             tr.append(td);
         }
@@ -244,6 +297,7 @@ function buildCodeTable() {
         tr.append(td);
         codeBody.append(tr);
     });
+    highlightCode();
 }
 function buildRodataTable() {
     rodataBody.innerHTML = "";
@@ -288,10 +342,12 @@ function buildRodataTable() {
 }
 function onCodeEdit(e) {
     codeRows[Number(e.target.dataset.row)][Number(e.target.dataset.col)] = e.target.value;
+    highlightCode();
     reassemble();
 }
 function onRodataEdit(e) {
     rodataRows[Number(e.target.dataset.row)][Number(e.target.dataset.col)] = e.target.value;
+    highlightCode();
     reassemble();
 }
 addCodeBtn.addEventListener("click", () => {
