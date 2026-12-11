@@ -35,3 +35,46 @@ describe("exampleメニュー", () => {
         }
     });
 });
+
+describe("game/", () => {
+    const game = fs.readFileSync(path.join(DOCS, "game", "index.html"), "utf8");
+
+    it("iframeで../index.htmlをsandboxなしで埋め込む", () => {
+        const m = game.match(/<iframe[^>]*>/);
+        assert.ok(m, "iframeがある");
+        assert.match(m[0], /src="\.\.\/index\.html\?v=[\w-]+"/);
+        assert.doesNotMatch(m[0], /sandbox/);
+    });
+
+    it("iframeの?v=が他と一致する", () => {
+        const v = game.match(/\.\.\/index\.html\?v=([\w-]+)/)[1];
+        const scriptV = read("script.js").match(/ASSET_VERSION = "([\w-]+)"/)[1];
+        assert.equal(v, scriptV);
+    });
+
+    it("3ミッションとクリアpt・禁止命令が定義されている", () => {
+        for (const text of ["clearPt: 1000", "clearPt: 2000", "clearPt: 400000",
+            'forbidden: ["sub", "sbc"]', 'forbidden: ["mul"]']) {
+            assert.ok(game.includes(text), text);
+        }
+    });
+
+    it("script.jsがAsmEmu APIを公開している", () => {
+        const script = read("script.js");
+        assert.match(script, /window\.AsmEmu = \{/);
+        for (const key of ["getAsm", "reset:", "runSync"]) {
+            assert.ok(script.includes(key), key);
+        }
+    });
+});
+
+describe("game/ スコア判定", () => {
+    const game = fs.readFileSync(path.join(DOCS, "game", "index.html"), "utf8");
+
+    it("スコア判定はミッション側で定義され、素数だけRC合計", () => {
+        assert.ok(game.includes("score: (totalRc, count) => 1000 - totalRc / count"));
+        assert.ok(game.includes("score: (totalRc, count) => 2000 - totalRc / count"));
+        assert.ok(game.includes("score: (totalRc, count) => 400000 - totalRc"));
+        assert.ok(game.includes("const score = current.score(totalRc, cases.length)"));
+    });
+});

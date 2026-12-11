@@ -10,7 +10,7 @@
 const R = window.AsmRunner;
 
 // キャッシュ対策のバージョン。js/css/example を変えたら index.html / c.html と一緒に上げる
-const ASSET_VERSION = "20261210-3";
+const ASSET_VERSION = "20261211-1";
 
 // ---------------------------------------------------------------- 状態
 
@@ -586,6 +586,7 @@ const menus = [
     { name: "CCLR", cb: clearAsm },
     { name: "DOCS", cb: () => openPage("docs", "./docs.html?v=" + ASSET_VERSION) },
     { name: "C", cb: () => openPage("C", "./c.html?v=" + ASSET_VERSION) },
+    { name: "GAME", cb: () => openPage("game", "./game/?v=" + ASSET_VERSION) },
     {
         name: "LOAD", cb: () => {
             const input = el("input");
@@ -639,6 +640,44 @@ exampleSelect.addEventListener("input", () => {
         .then((r) => r.text())
         .then(loadStateText);
 });
+
+// ---------------------------------------------------------------- 外部操作API
+// game/ など、iframeで埋め込んだ側から操作するための窓口。
+// iframeにsandboxを付けなければ contentWindow.AsmEmu で触れる。
+
+/** メモリを0クリアして指定アドレスだけ初期値を入れ、レジスタも初期化する */
+function resetCpu(memory = {}, ui = true) {
+    stopRun();
+    cpu.memory.fill(0); // fill は Proxy の trap を通らないので fastMode は後で合わせる
+    for (const [addr, value] of Object.entries(memory)) {
+        cpu.memory[Number(addr)] = value;
+    }
+    cpu.pc = cpu.zf = cpu.cf = cpu.rc = 0;
+    cpu.sp = 255;
+    cpu.fastMode = cpu.memory[R.MAGIC_ADDR] === R.MAGIC_FAST;
+    if (ui) refreshUI();
+}
+
+/** 現在のコードを無遅延で最後まで実行する (RUN*相当)。ui=falseで画面更新を省く */
+function runSync(maxRc = 100_000, ui = true) {
+    stopRun();
+    syncIO();
+    const result = R.run(cpu, asmOps, { maxRc });
+    if (ui) {
+        appendResult(result);
+        refreshUI();
+    }
+    return result;
+}
+
+window.AsmEmu = {
+    cpu,
+    getAsm: () => asmOps.map((row) => [...row]),
+    reset: resetCpu,
+    runSync,
+    refreshUI,
+    stopRun,
+};
 
 // ---------------------------------------------------------------- 初期表示
 refreshUI();
