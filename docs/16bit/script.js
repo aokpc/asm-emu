@@ -4,7 +4,7 @@
  */
 "use strict";
 const R = window.AsmRunner16;
-const ASSET_VERSION = "20261212-2";
+const ASSET_VERSION = "20261212-3";
 const $ = (tag, cls, text) => {
     const el = document.createElement(tag);
     if (cls) el.className = cls;
@@ -50,7 +50,7 @@ document.body.append(main);
 // メニュー
 const menu = $("div", "menu");
 const exampleSelect = $("select");
-for (const [file, name] of [["hello.hf16", "hello"], ["fib.hf16", "fib"]]) {
+for (const [file, name] of [["hello.hf16", "hello"], ["fib.hf16", "fib"], ["func.hf16", "func"]]) {
     const opt = $("option", null, name);
     opt.value = file;
     exampleSelect.append(opt);

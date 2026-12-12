@@ -138,7 +138,7 @@ describe("16bit 実行", () => {
 });
 
 describe("16bit 例", () => {
-    for (const name of ["hello", "fib"]) {
+    for (const name of ["hello", "fib", "func"]) {
         it(name + ".hf16 が動く", () => {
             const text = fs.readFileSync(
                 path.join(__dirname, "..", "docs", "16bit", "example", name + ".hf16"),
